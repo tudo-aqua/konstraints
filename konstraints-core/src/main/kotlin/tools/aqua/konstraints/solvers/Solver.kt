@@ -18,6 +18,8 @@
 
 package tools.aqua.konstraints.solvers
 
+import tools.aqua.konstraints.smt.BoolSort
+import tools.aqua.konstraints.smt.Expression
 import tools.aqua.konstraints.smt.Model
 import tools.aqua.konstraints.smt.SMTProgram
 import tools.aqua.konstraints.smt.SatStatus
@@ -67,6 +69,8 @@ interface Solver : AutoCloseable {
    * @throws TimeoutException if timeout is reached.
    */
   fun solve(program: SMTProgram, produceModel: Boolean, timeout: Long): Pair<SatStatus, Model?>
+
+  fun isSatisfiable(term: Expression<BoolSort>, timeout: Long): SatStatus
 }
 
 class NoDefaultSolverAvailableException :

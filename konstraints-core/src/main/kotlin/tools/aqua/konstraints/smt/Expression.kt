@@ -560,6 +560,9 @@ class Variable<T : Sort>(name: Symbol, sort: T, args: List<Expression<*>>) :
   constructor(name: String, sort: T) : this(name.toSymbol(), sort, emptyList())
 
   override fun copy(children: List<Expression<*>>): Expression<T> = Variable(symbol, sort, children)
+
+  fun getDeclaration() =
+      "(declare-fun ${symbol.toSMTString(QuotingRule.SAME_AS_INPUT, false)} (${children.map { it.sort }.joinToString(separator = " ") { it.toSMTString() }}) ${sort.toSMTString()})"
 }
 
 class UserDeclaredExpression<out T : Sort>(

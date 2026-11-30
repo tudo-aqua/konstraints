@@ -33,6 +33,7 @@ import tools.aqua.konstraints.dsl.and
 import tools.aqua.konstraints.dsl.eq
 import tools.aqua.konstraints.dsl.ite
 import tools.aqua.konstraints.parser.SMTScriptParser
+import tools.aqua.konstraints.smt.And
 import tools.aqua.konstraints.smt.BitVecLiteral
 import tools.aqua.konstraints.smt.BoolSort
 import tools.aqua.konstraints.smt.Expression
@@ -46,8 +47,10 @@ import tools.aqua.konstraints.smt.RealLiteral
 import tools.aqua.konstraints.smt.SatStatus
 import tools.aqua.konstraints.smt.SortedVar
 import tools.aqua.konstraints.smt.StringLiteral
+import tools.aqua.konstraints.smt.Variable
 import tools.aqua.konstraints.smt.toSymbol
 import tools.aqua.konstraints.solvers.InteractiveZ3Solver
+import tools.aqua.konstraints.solvers.Solver
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class InteractiveSolverTests {
@@ -159,4 +162,17 @@ class InteractiveSolverTests {
           /*arguments("(set-logic QF_LIRA)(declare-fun foo () Real)(assert (= foo 0.000000000000000000001))(check-sat)(get-model)",
           RealDiv(RealLiteral(1), RealLiteral(1000000000000000000000.0)))*/
       )
+
+    @ParameterizedTest
+    @MethodSource("provideTermAndResult")
+    fun testProgramlessSolving(term: Expression<BoolSort>, expected: SatStatus) {
+        val solver = Solver.getDefaultSolver()
+
+        val result = solver.isSatisfiable(term, 5000)
+        assertEquals(expected, result)
+    }
+
+    fun provideTermAndResult() = Stream.of(
+        arguments(And(Variable("foo", BoolSort), Variable("Bar", BoolSort)), SatStatus.SAT)
+    )
 }
