@@ -31,6 +31,7 @@ import tools.aqua.konstraints.parser.SolverResponse
 import tools.aqua.konstraints.parser.SuccessResponse
 import tools.aqua.konstraints.parser.UnsupportedResponse
 import tools.aqua.konstraints.smt.Assert
+import tools.aqua.konstraints.smt.BoolSort
 import tools.aqua.konstraints.smt.BooleanOptionValue
 import tools.aqua.konstraints.smt.Command
 import tools.aqua.konstraints.smt.DeclareConst
@@ -39,6 +40,7 @@ import tools.aqua.konstraints.smt.DeclareSort
 import tools.aqua.konstraints.smt.DefineConst
 import tools.aqua.konstraints.smt.DefineFun
 import tools.aqua.konstraints.smt.DefineSort
+import tools.aqua.konstraints.smt.Expression
 import tools.aqua.konstraints.smt.Model
 import tools.aqua.konstraints.smt.NullOp
 import tools.aqua.konstraints.smt.Pop
@@ -49,6 +51,7 @@ import tools.aqua.konstraints.smt.SatStatus
 import tools.aqua.konstraints.smt.SetInfo
 import tools.aqua.konstraints.smt.SetLogic
 import tools.aqua.konstraints.smt.SetOption
+import tools.aqua.konstraints.smt.Variable
 import tools.aqua.konstraints.visitors.CommandVisitor
 
 class Z3Solver : InteractiveCLISolver("z3", "-in")
@@ -114,6 +117,26 @@ open class InteractiveCLISolver(
     }
 
     return SolverResult(status, model)
+  }
+
+  override fun isSatisfiable(term: Expression<BoolSort>, timeout: Long): SatStatus {
+    // find all variables
+    val variables = mutableListOf<Variable<*>>()
+    term.forEach { if (it is Variable<*>) variables.add(it) }
+
+    // create all declarations
+    visit(SetOption(":print-success", BooleanOptionValue(true)))
+    variables.forEach {
+      writeCommand(it.getDeclaration())
+      processResponse(ResponseParser.parseGeneralResponse(reader))
+    }
+
+    writeCommand("(assert ${term.toSMTString(QuotingRule.SAME_AS_INPUT, false)})")
+    processResponse(ResponseParser.parseGeneralResponse(reader))
+
+    checkSat()
+
+    return status
   }
 
   private fun checkSat() {
