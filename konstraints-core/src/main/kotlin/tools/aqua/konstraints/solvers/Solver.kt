@@ -20,7 +20,6 @@ package tools.aqua.konstraints.solvers
 
 import tools.aqua.konstraints.smt.BoolSort
 import tools.aqua.konstraints.smt.Expression
-import tools.aqua.konstraints.smt.Model
 import tools.aqua.konstraints.smt.SMTProgram
 import tools.aqua.konstraints.smt.SatStatus
 
@@ -70,7 +69,13 @@ interface Solver : AutoCloseable {
    */
   fun solve(program: SMTProgram, produceModel: Boolean, timeout: Long): SolverResult
 
+  fun solve(term: Expression<BoolSort>, produceModel: Boolean, timeout: Long): SolverResult
+
+  fun solve(terms: List<Expression<BoolSort>>, produceModel: Boolean, timeout: Long): SolverResult
+
   fun isSatisfiable(term: Expression<BoolSort>, timeout: Long): SatStatus
+
+  fun isSatisfiable(terms: List<Expression<BoolSort>>, timeout: Long): SatStatus
 }
 
 class NoDefaultSolverAvailableException :

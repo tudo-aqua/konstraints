@@ -401,7 +401,7 @@ sealed class Literal<out T : Sort>(override val symbol: LiteralString, override 
     Expression<T>() {
 
   companion object {
-    fun <S : Sort, T> of(mapping: SortMapping<S, T>, value: T) = mapping.create(value)
+    @JvmStatic fun <S : Sort, T> of(mapping: SortMapping<S, T>, value: T) = mapping.create(value)
   }
 
   override val func = null
@@ -420,6 +420,22 @@ sealed class BoolLiteral(val value: Boolean) :
 }
 
 sealed class SortMapping<S : Sort, T>(val sort: S) {
+  companion object {
+    // expose data objects to java via companion object
+    // @JvmField allows us to use these without ".INSTANCE" in java making usage look closer to
+    // kotlin
+    @JvmField val BOOL = Boolean
+    @JvmField val INT = Int
+    @JvmField val INT8 = Int8
+    @JvmField val INT16 = Int16
+    @JvmField val INT32 = Int32
+    @JvmField val INT64 = Int64
+    @JvmField val FLOAT32 = Float32
+    @JvmField val FLOAT64 = Float64
+    @JvmField val REAL = Real
+    @JvmField val STRING = String
+  }
+
   abstract fun create(value: T): Literal<S>
 
   data object Boolean : SortMapping<BoolSort, kotlin.Boolean>(BoolSort) {

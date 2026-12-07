@@ -112,32 +112,51 @@ open class InteractiveCLISolver(
     program.commands.filter { it !is NullOp }.forEach { visit(it) }
 
     checkSat()
-    if (produceModel && status == SatStatus.SAT) {
+    if (produceModel) {
       getModel()
     }
 
     return SolverResult(status, model)
   }
 
-  override fun isSatisfiable(term: Expression<BoolSort>, timeout: Long): SatStatus {
-    // find all variables
+  override fun solve(term: Expression<BoolSort>, produceModel: Boolean, timeout: Long) =
+      solve(listOf(term), produceModel, timeout)
+
+  override fun solve(
+      terms: List<Expression<BoolSort>>,
+      produceModel: Boolean,
+      timeout: Long,
+  ): SolverResult {
     val variables = mutableListOf<Variable<*>>()
-    term.forEach { if (it is Variable<*>) variables.add(it) }
+    terms.forEach { term -> term.forEach { expr -> if (expr is Variable<*>) variables.add(expr) } }
 
     // create all declarations
     visit(SetOption(":print-success", BooleanOptionValue(true)))
+    visit(SetOption(":produce-models", BooleanOptionValue(produceModel)))
     variables.forEach {
       writeCommand(it.getDeclaration())
       processResponse(ResponseParser.parseGeneralResponse(reader))
     }
 
-    writeCommand("(assert ${term.toSMTString(QuotingRule.SAME_AS_INPUT, false)})")
-    processResponse(ResponseParser.parseGeneralResponse(reader))
+    terms.forEach { term ->
+      writeCommand("(assert ${term.toSMTString(QuotingRule.SAME_AS_INPUT, false)})")
+      processResponse(ResponseParser.parseGeneralResponse(reader))
+    }
 
     checkSat()
 
-    return status
+    if (produceModel) {
+      getModel()
+    }
+
+    return SolverResult(status, model)
   }
+
+  override fun isSatisfiable(term: Expression<BoolSort>, timeout: Long) =
+      solve(listOf(term), false, timeout).status
+
+  override fun isSatisfiable(terms: List<Expression<BoolSort>>, timeout: Long) =
+      solve(terms, false, timeout).status
 
   private fun checkSat() {
     writeCommand("(check-sat)")
@@ -147,6 +166,8 @@ open class InteractiveCLISolver(
   }
 
   private fun getModel() {
+    if (status != SatStatus.SAT) return
+
     writeCommand("(get-model)")
 
     val response = ResponseParser.parseModelResponse(reader, program)

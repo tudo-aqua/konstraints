@@ -34,7 +34,7 @@ internal constructor(
     val isQuoted: Boolean,
     val isSimple: Boolean = checkIsSimple(raw),
 ) : BaseSymbol {
-   constructor(raw: String) : this(raw, raw.startsWith('|') && raw.endsWith('|'))
+  constructor(raw: String) : this(raw, raw.startsWith('|') && raw.endsWith('|'))
 
   /**
    * Internal representation of the symbol without quotes, quoting will be reconstructed by

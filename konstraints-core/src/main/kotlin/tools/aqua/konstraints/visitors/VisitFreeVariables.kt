@@ -50,6 +50,7 @@ import tools.aqua.konstraints.smt.UnaryExpression
 import tools.aqua.konstraints.smt.toSymbol
 
 object FreeVariables : VisitByStructure<MutableSet<FreeExpression<*>>> {
+  @JvmStatic
   fun of(expr: Expression<*>, policy: RecursionPolicy): Set<FreeExpression<*>> {
     val set = mutableSetOf<FreeExpression<*>>()
     visit(expr, set, policy)

@@ -333,7 +333,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(not(obj0 eq nullConst)))
         }
         .let { (status, _) -> assertEquals(SatStatus.UNSAT, status) }
@@ -354,7 +356,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(not(obj0 eq nullConst)))
         }
@@ -377,7 +381,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(obj0 eq nullConst))
           addAssertion(
@@ -412,7 +418,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(obj0 eq nullConst))
           addAssertion(
@@ -631,7 +639,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(not(obj0 eq nullConst)))
         }
         .let { (status, _) -> assertEquals(SatStatus.UNSAT, status) }
@@ -652,7 +662,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(not(obj0 eq nullConst)))
         }
@@ -675,7 +687,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(obj0 eq nullConst))
           addAssertion(
@@ -710,7 +724,9 @@ class PushTests {
                   objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LA;")), emptyList()),
               )
           )
-          addAssertion(objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList()))
+          addAssertion(
+              objExtends.constructDynamic(listOf(obj0cls, StringLiteral("LC;")), emptyList())
+          )
           addAssertion(not(obj0 eq nullConst))
           addAssertion(not(obj0 eq nullConst))
           addAssertion(

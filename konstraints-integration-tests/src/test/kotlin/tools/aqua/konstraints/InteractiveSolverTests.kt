@@ -163,16 +163,15 @@ class InteractiveSolverTests {
           RealDiv(RealLiteral(1), RealLiteral(1000000000000000000000.0)))*/
       )
 
-    @ParameterizedTest
-    @MethodSource("provideTermAndResult")
-    fun testProgramlessSolving(term: Expression<BoolSort>, expected: SatStatus) {
-        val solver = Solver.getDefaultSolver()
+  @ParameterizedTest
+  @MethodSource("provideTermAndResult")
+  fun testProgramlessSolving(term: Expression<BoolSort>, expected: SatStatus) {
+    val solver = Solver.getDefaultSolver()
 
-        val result = solver.isSatisfiable(term, 5000)
-        assertEquals(expected, result)
-    }
+    val result = solver.isSatisfiable(term, 5000)
+    assertEquals(expected, result)
+  }
 
-    fun provideTermAndResult() = Stream.of(
-        arguments(And(Variable("foo", BoolSort), Variable("Bar", BoolSort)), SatStatus.SAT)
-    )
+  fun provideTermAndResult() =
+      Stream.of(arguments(And(Variable("foo", BoolSort), Variable("Bar", BoolSort)), SatStatus.SAT))
 }
