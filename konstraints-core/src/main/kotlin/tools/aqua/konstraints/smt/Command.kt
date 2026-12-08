@@ -132,6 +132,7 @@ data class DeclareConst<T : Sort>(val instance: UserDeclaredExpression<T>) : Dec
  * Declares a new a function of [sort] with the given [name] and [parameters]
  */
 data class DeclareFun<T : Sort>(val func: SMTFunction<T>) : Declaration<T> {
+
   val name = func.symbol
   val parameters = func.parameters
   val sort = func.sort

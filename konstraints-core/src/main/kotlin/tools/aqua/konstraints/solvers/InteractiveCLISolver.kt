@@ -125,15 +125,16 @@ open class InteractiveCLISolver(
       produceModel: Boolean,
       timeout: Long,
   ): SolverResult {
-    val variables = mutableListOf<Variable<*>>()
+    val context = Context()
+    val variables = mutableSetOf<Variable<*>>()
     terms.forEach { term -> term.forEach { expr -> if (expr is Variable<*>) variables.add(expr) } }
 
     // create all declarations
     visit(SetOption(":print-success", BooleanOptionValue(true)))
     visit(SetOption(":produce-models", BooleanOptionValue(produceModel)))
     variables.forEach {
-      writeCommand(it.getDeclaration())
-      processResponse(ResponseParser.parseGeneralResponse(reader))
+      context.addFun(it.declaration.func)
+      visit(it.declaration)
     }
 
     terms.forEach { term ->
@@ -144,7 +145,7 @@ open class InteractiveCLISolver(
     checkSat()
 
     if (produceModel) {
-      getModel()
+      getModel(context)
     }
 
     return SolverResult(status, model)

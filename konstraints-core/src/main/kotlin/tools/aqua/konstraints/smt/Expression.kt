@@ -18,6 +18,8 @@
 
 package tools.aqua.konstraints.smt
 
+import tools.aqua.konstraints.dsl.UserDeclaredSMTFunctionN
+
 enum class Order {
   PREORDER,
   POSTORDER,
@@ -561,8 +563,7 @@ class Variable<T : Sort>(name: Symbol, sort: T, args: List<Expression<*>>) :
 
   override fun copy(children: List<Expression<*>>): Expression<T> = Variable(symbol, sort, children)
 
-  fun getDeclaration() =
-      "(declare-fun ${symbol.toSMTString(QuotingRule.SAME_AS_INPUT, false)} (${children.map { it.sort }.joinToString(separator = " ") { it.toSMTString() }}) ${sort.toSMTString()})"
+  val declaration = DeclareFun(UserDeclaredSMTFunctionN(name, sort, args.map { it.sort }))
 }
 
 class UserDeclaredExpression<out T : Sort>(
