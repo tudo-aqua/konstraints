@@ -34,6 +34,7 @@ import tools.aqua.konstraints.smt.Assert
 import tools.aqua.konstraints.smt.BoolSort
 import tools.aqua.konstraints.smt.BooleanOptionValue
 import tools.aqua.konstraints.smt.Command
+import tools.aqua.konstraints.smt.Context
 import tools.aqua.konstraints.smt.DeclareConst
 import tools.aqua.konstraints.smt.DeclareFun
 import tools.aqua.konstraints.smt.DeclareSort
@@ -71,7 +72,6 @@ open class InteractiveCLISolver(
 
   private var status = SatStatus.PENDING
   private var model: Model? = null
-  private lateinit var program: SMTProgram
   private var timeout = 0
 
   private fun writeCommand(cmd: Command) {
@@ -105,15 +105,13 @@ open class InteractiveCLISolver(
     // TODO if this solver was used before/is still open from a previous solve,
     // the old program is still in the solver and we need to call reset
 
-    this.program = program
-
     visit(SetOption(":print-success", BooleanOptionValue(true)))
     visit(SetOption(":produce-models", BooleanOptionValue(produceModel)))
     program.commands.filter { it !is NullOp }.forEach { visit(it) }
 
     checkSat()
     if (produceModel && status == SatStatus.SAT) {
-      getModel()
+      getModel(program.context)
     }
 
     return status to model
@@ -146,10 +144,10 @@ open class InteractiveCLISolver(
     processResponse(response)
   }
 
-  private fun getModel() {
+  private fun getModel(context: Context) {
     writeCommand("(get-model)")
 
-    val response = ResponseParser.parseModelResponse(reader, program)
+    val response = ResponseParser.parseModelResponse(reader, context)
 
     processResponse(response)
   }

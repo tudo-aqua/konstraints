@@ -63,6 +63,7 @@ import tools.aqua.konstraints.parser.lexer.Token
 import tools.aqua.konstraints.parser.util.PeekableIterator
 import tools.aqua.konstraints.parser.util.peekable
 import tools.aqua.konstraints.smt.CheckSat
+import tools.aqua.konstraints.smt.Context
 import tools.aqua.konstraints.smt.Exit
 import tools.aqua.konstraints.smt.Expression
 import tools.aqua.konstraints.smt.FunctionDef
@@ -161,7 +162,8 @@ object SMTScriptParser {
   internal fun parseGetValue(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
     requireIsInstance<OpeningBracket>(lexer.next())
 
-    val terms = plus<ClosingBracket, Expression<*>>(lexer) { SMTParser.parseTerm(lexer to program) }
+    val terms =
+        plus<ClosingBracket, Expression<*>>(lexer) { SMTParser.parseTerm(lexer to program.context) }
 
     requireIsInstance<ClosingBracket>(lexer.next())
 
@@ -170,12 +172,12 @@ object SMTScriptParser {
   }
 
   internal fun parseAssert(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
-    program.assert(SMTParser.parseTerm(lexer to program).cast())
+    program.assert(SMTParser.parseTerm(lexer to program.context).cast())
   }
 
   internal fun parseDeclareConst(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
     val symbol = SMTParser.parseSymbol(lexer)
-    val sort = SMTParser.parseSort(lexer, program)
+    val sort = SMTParser.parseSort(lexer, program.context)
 
     program.declareConst(symbol, sort)
   }
@@ -185,48 +187,25 @@ object SMTScriptParser {
     val symbol = SMTParser.parseSymbol(lexer)
 
     requireIsInstance<OpeningBracket>(lexer.next())
-    val sorts = star<ClosingBracket, SMTProgram, Sort>(lexer, program, SMTParser::parseSort)
+    val sorts = star<ClosingBracket, Sort>(lexer, program.context, SMTParser::parseSort)
     requireIsInstance<ClosingBracket>(lexer.next())
 
-    val sort = SMTParser.parseSort(lexer, program)
+    val sort = SMTParser.parseSort(lexer, program.context)
 
     program.declareFun(symbol, sorts, sort)
   }
 
   internal fun parseDefineConst(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
     val symbol = SMTParser.parseSymbol(lexer)
-    val sort = SMTParser.parseSort(lexer, program)
-    val term = SMTParser.parseTerm(lexer to program)
+    val sort = SMTParser.parseSort(lexer, program.context)
+    val term = SMTParser.parseTerm(lexer to program.context)
 
     program.defineConst(symbol, sort, term)
   }
 
   @OptIn(ExperimentalContracts::class)
   internal fun parseDefineFun(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
-    program.defineFun(parseFuncDef(lexer, program))
-  }
-
-  @OptIn(ExperimentalContracts::class)
-  internal fun parseFuncDef(
-      lexer: PeekableIterator<Token>,
-      program: SMTProgram,
-  ): FunctionDef<*> {
-    val symbol = SMTParser.parseSymbol(lexer)
-
-    requireIsInstance<OpeningBracket>(lexer.next())
-    val sortedVars =
-        star<ClosingBracket, SMTProgram, SortedVar<*>>(lexer, program, SMTParser::parseSortedVar)
-    requireIsInstance<ClosingBracket>(lexer.next())
-
-    val sort = SMTParser.parseSort(lexer, program)
-
-    // bind the local variables for this function that can be used locally
-    // TODO implement a more let like syntax bind/unbind do not need to be split anymore
-    program.context.bindVariables(sortedVars)
-    val term = SMTParser.parseTerm(lexer to program)
-    program.context.unbindVariables()
-
-    return FunctionDef(symbol, sortedVars, sort, term)
+    program.defineFun(SMTParser.parseFuncDef(lexer, program.context))
   }
 
   internal fun parseSetLogic(lexer: PeekableIterator<Token>, program: MutableSMTProgram) {
@@ -264,7 +243,7 @@ object SMTScriptParser {
     // consume closing bracket
     requireIsInstance<ClosingBracket>(lexer.next())
 
-    val sort = SMTParser.parseSort(lexer, program)
+    val sort = SMTParser.parseSort(lexer, program.context)
 
     program.context.currentContext.definedSorts[symbol] = UserDefinedSortFactory(symbol, sort)
   }

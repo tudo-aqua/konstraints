@@ -55,10 +55,12 @@ import tools.aqua.konstraints.smt.BinaryConstant
 import tools.aqua.konstraints.smt.BitVecLiteral
 import tools.aqua.konstraints.smt.ConstantAttributeValue
 import tools.aqua.konstraints.smt.ConstructorDecl
+import tools.aqua.konstraints.smt.Context
 import tools.aqua.konstraints.smt.DecimalConstant
 import tools.aqua.konstraints.smt.ExistsExpression
 import tools.aqua.konstraints.smt.Expression
 import tools.aqua.konstraints.smt.ForallExpression
+import tools.aqua.konstraints.smt.FunctionDef
 import tools.aqua.konstraints.smt.HexConstant
 import tools.aqua.konstraints.smt.Identifier
 import tools.aqua.konstraints.smt.Index
@@ -132,7 +134,7 @@ internal object SMTParser {
   ): SelectorDecl<*> {
     requireIsInstance<OpeningBracket>(lexer.next())
     val symbol = parseSymbol(lexer)
-    val sort = parseSort(lexer, program)
+    val sort = parseSort(lexer, program.context)
     requireIsInstance<ClosingBracket>(lexer.next())
 
     return SelectorDecl(symbol, sort)
@@ -196,6 +198,28 @@ internal object SMTParser {
         }
       }
 
+    @OptIn(ExperimentalContracts::class)
+    internal fun parseFuncDef(
+        lexer: PeekableIterator<Token>,
+        context: Context,
+    ): FunctionDef<*> {
+        val symbol = SMTParser.parseSymbol(lexer)
+
+        requireIsInstance<OpeningBracket>(lexer.next())
+        val sortedVars = star<ClosingBracket, SortedVar<*>>(lexer, context, SMTParser::parseSortedVar)
+        requireIsInstance<ClosingBracket>(lexer.next())
+
+        val sort = SMTParser.parseSort(lexer, context)
+
+        // bind the local variables for this function that can be used locally
+        // TODO implement a more let like syntax bind/unbind do not need to be split anymore
+        context.bindVariables(sortedVars)
+        val term = parseTerm(lexer to context)
+        context.unbindVariables()
+
+        return FunctionDef(symbol, sortedVars, sort, term)
+    }
+
   @OptIn(ExperimentalContracts::class)
   internal fun parseSymbol(
       lexer: PeekableIterator<Token>,
@@ -219,14 +243,14 @@ internal object SMTParser {
    * sort ::= <symbol> | ( _ <symbol> <index>+ ) | ( <identifier> <sort>+ )
    */
   @OptIn(ExperimentalContracts::class)
-  internal fun parseSort(lexer: PeekableIterator<Token>, program: SMTProgram): Sort =
+  internal fun parseSort(lexer: PeekableIterator<Token>, context: Context): Sort =
       if (lexer.peekIs { token -> token is OpeningBracket }) {
         if (lexer.peekIs(depth = 1) { token -> token is UnderscoreWord }) {
           // indexed sort
           val identifier = parseIdentifier(lexer)
 
           require(identifier is IndexedIdentifier)
-          program.context
+          context
               .getSort(identifier.symbol)
               .build(emptyList(), identifier.indices as List<NumeralIndex>)
         } else {
@@ -238,22 +262,22 @@ internal object SMTParser {
           val identifier = parseIdentifier(lexer)
 
           // this is parsed as ( <Identifier> <Sort>+ )
-          val sorts = plus<ClosingBracket, SMTProgram, Sort>(lexer, program, ::parseSort)
+          val sorts = plus<ClosingBracket, Sort>(lexer, context, ::parseSort)
           requireIsInstance<ClosingBracket>(lexer.next())
 
-          program.context.getSort(identifier.symbol).build(sorts, emptyList())
+          context.getSort(identifier.symbol).build(sorts, emptyList())
         }
       } else {
         // parse a simple sort with arity 0
         when (val identifier = parseIdentifier(lexer)) {
           is IndexedIdentifier -> {
-            program.context
+            context
                 .getSort(identifier.symbol)
                 .build(emptyList(), identifier.indices as List<NumeralIndex>)
           }
 
           is SymbolIdentifier -> {
-            program.context.getSort(identifier.symbol).build(emptyList(), emptyList())
+            context.getSort(identifier.symbol).build(emptyList(), emptyList())
           }
         }
       }
@@ -328,23 +352,23 @@ internal object SMTParser {
   */
   @OptIn(ExperimentalContracts::class)
   val parseTerm =
-      DeepRecursiveFunction<Pair<PeekableIterator<Token>, SMTProgram>, Expression<*>> {
-          (lexer, program) ->
+      DeepRecursiveFunction<Pair<PeekableIterator<Token>, Context>, Expression<*>> {
+          (lexer, context) ->
         when (lexer.peek()) {
           is SpecConstantToken -> {
             // here we get a literal
-            parseSpecConstantTerm(lexer, program)
+            parseSpecConstantTerm(lexer, context)
           }
           is SymbolToken -> {
             // smt function invocation with arity 0
             val symbolToken = lexer.next() as SymbolToken
             when (symbolToken) {
               is QuotedSymbolToken ->
-                  program.context
+                  context
                       .getFunc(symbolToken.toString().toSymbol())
                       .constructDynamic(emptyList(), emptyList())
               is SimpleSymbolToken ->
-                  program.context
+                  context
                       .getFunc(symbolToken.toString().toSymbol())
                       .constructDynamic(emptyList(), emptyList())
             }
@@ -366,7 +390,7 @@ internal object SMTParser {
                     if (
                         identifier.symbol.value.startsWith("bv") &&
                             !identifier.symbol.isQuoted &&
-                            program.context.containsSort("BitVec".toSymbol()) &&
+                            context.containsSort("BitVec".toSymbol()) &&
                             identifier.symbol.value.substring(2).all { ch -> ch.isDigit() }
                     ) {
                       BitVecLiteral(
@@ -374,28 +398,28 @@ internal object SMTParser {
                           (identifier.indices.single() as NumeralIndex).numeral,
                       )
                     } else {
-                      program.context
+                      context
                           .getFunc(identifier.symbol)
                           .constructDynamic(emptyList(), identifier.indices)
                     }
                   }
-                  is AsWord -> parseAs(lexer, program)
-                  is LetWord -> parseLet.callRecursive(lexer to program)
+                  is AsWord -> parseAs(lexer, context)
+                  is LetWord -> parseLet.callRecursive(lexer to context)
                   is LambdaWord -> TODO("Lambda not implemented in konstraints yet")
-                  is ForallWord -> parseForall(lexer, program)
-                  is ExistsWord -> parseExists(lexer, program)
+                  is ForallWord -> parseForall(lexer, context)
+                  is ExistsWord -> parseExists(lexer, context)
                   is MatchWord -> TODO("Match not implemented in konstraints yet")
-                  is ExclamationWord -> parseAnnotatedTerm(lexer, program)
+                  is ExclamationWord -> parseAnnotatedTerm(lexer, context)
                   is SymbolToken -> {
                     // consume opening bracket
                     lexer.next()
 
                     // smt function with arity > 0 but not indexed (so e.g. not ((_ extract i j)
                     // bv_term))
-                    val func = program.context.getFunc(parseSymbol(lexer))
+                    val func = context.getFunc(parseSymbol(lexer))
                     val terms = mutableListOf<Expression<*>>()
                     do {
-                      terms.add(callRecursive(lexer to program))
+                      terms.add(callRecursive(lexer to context))
                     } while (lexer.peekIsNot { token -> token is ClosingBracket })
 
                     // discard let closing bracket
@@ -408,7 +432,7 @@ internal object SMTParser {
                     lexer.next()
 
                     when (lexer.peek(depth = 1)) {
-                      is AsWord -> parseAs(lexer, program)
+                      is AsWord -> parseAs(lexer, context)
                       is UnderscoreWord -> {
                         // indexed function with arity > 0
                         val identifier = parseIdentifier(lexer)
@@ -428,13 +452,13 @@ internal object SMTParser {
                         // that needs to be called inside the plus lambda
                         val terms = mutableListOf<Expression<*>>()
                         do {
-                          terms.add(callRecursive(lexer to program))
+                          terms.add(callRecursive(lexer to context))
                         } while (lexer.peekIsNot { token -> token is ClosingBracket })
 
                         // consume closing bracket of the whole term not the identifier
                         requireIsInstance<ClosingBracket>(lexer.next())
 
-                        program.context.getFunc(identifier.symbol).constructDynamic(terms, indices)
+                        context.getFunc(identifier.symbol).constructDynamic(terms, indices)
                       }
                       else ->
                           throw UnexpectedTokenException(
@@ -460,12 +484,12 @@ internal object SMTParser {
         }
       }
 
-  fun parseAs(lexer: PeekableIterator<Token>, program: SMTProgram): AsExpression<Sort> {
+  fun parseAs(lexer: PeekableIterator<Token>, context: Context): AsExpression<Sort> {
     // consume opening bracket and as word
     lexer.consume(2)
 
     val identifier = parseIdentifier(lexer)
-    val sort = parseSort(lexer, program)
+    val sort = parseSort(lexer, context)
 
     return AsExpression(identifier, sort)
   }
@@ -475,9 +499,9 @@ internal object SMTParser {
    * be consumed before calling this function)
    */
   @OptIn(ExperimentalContracts::class)
-  val parseLet: DeepRecursiveFunction<Pair<PeekableIterator<Token>, SMTProgram>, LetExpression<*>> =
-      DeepRecursiveFunction<Pair<PeekableIterator<Token>, SMTProgram>, LetExpression<*>> {
-          (lexer, program) ->
+  val parseLet: DeepRecursiveFunction<Pair<PeekableIterator<Token>, Context>, LetExpression<*>> =
+      DeepRecursiveFunction<Pair<PeekableIterator<Token>, Context>, LetExpression<*>> {
+          (lexer, context) ->
         // TODO implement discard function with depth on iterator for cleaner code
         // consume opening bracket
         lexer.next()
@@ -488,16 +512,15 @@ internal object SMTParser {
         // check and consume opening bracket for bindings
         requireIsInstance<OpeningBracket>(lexer.next())
 
-        val bindings =
-            plus<ClosingBracket, SMTProgram, VarBinding<*>>(lexer, program, ::parseVarBinding)
+        val bindings = plus<ClosingBracket, VarBinding<*>>(lexer, context, ::parseVarBinding)
 
         requireIsInstance<ClosingBracket>(lexer.next())
 
         // bind the bindings locally note that we can not use program.let since this is a deep
         // recursive scope
-        program.context.bindVariables(bindings)
-        val term = parseTerm.callRecursive(lexer to program)
-        program.context.unbindVariables()
+        context.bindVariables(bindings)
+        val term = parseTerm.callRecursive(lexer to context)
+        context.unbindVariables()
 
         // discard let closing bracket
         requireIsInstance<ClosingBracket>(lexer.next())
@@ -508,7 +531,7 @@ internal object SMTParser {
   @OptIn(ExperimentalContracts::class)
   internal fun parseForall(
       lexer: PeekableIterator<Token>,
-      program: SMTProgram,
+      context: Context,
   ): ForallExpression {
     // consume opening bracket
     lexer.next()
@@ -519,12 +542,11 @@ internal object SMTParser {
     // check and consume opening bracket
     requireIsInstance<OpeningBracket>(lexer.next())
 
-    val sortedVars =
-        plus<ClosingBracket, SMTProgram, SortedVar<*>>(lexer, program, ::parseSortedVar)
+    val sortedVars = plus<ClosingBracket, SortedVar<*>>(lexer, context, ::parseSortedVar)
 
     requireIsInstance<ClosingBracket>(lexer.next())
 
-    val term = program.context.forall(sortedVars) { parseTerm(lexer to program) }
+    val term = context.forall(sortedVars) { parseTerm(lexer to context) }
 
     // discard let closing bracket
     requireIsInstance<ClosingBracket>(lexer.next())
@@ -537,7 +559,7 @@ internal object SMTParser {
   @OptIn(ExperimentalContracts::class)
   internal fun parseExists(
       lexer: PeekableIterator<Token>,
-      program: SMTProgram,
+      context: Context,
   ): ExistsExpression {
     // consume opening bracket
     lexer.next()
@@ -548,12 +570,11 @@ internal object SMTParser {
     // check and consume opening bracket
     requireIsInstance<OpeningBracket>(lexer.next())
 
-    val sortedVars =
-        plus<ClosingBracket, SMTProgram, SortedVar<*>>(lexer, program, ::parseSortedVar)
+    val sortedVars = plus<ClosingBracket, SortedVar<*>>(lexer, context, ::parseSortedVar)
 
     requireIsInstance<ClosingBracket>(lexer.next())
 
-    val term = program.context.exists(sortedVars) { parseTerm(lexer to program) }
+    val term = context.exists(sortedVars) { parseTerm(lexer to context) }
 
     // discard let closing bracket
     requireIsInstance<ClosingBracket>(lexer.next())
@@ -566,7 +587,7 @@ internal object SMTParser {
   @OptIn(ExperimentalContracts::class)
   internal fun parseAnnotatedTerm(
       lexer: PeekableIterator<Token>,
-      program: SMTProgram,
+      context: Context,
   ): AnnotatedExpression<*> {
     // consume opening bracket
     lexer.next()
@@ -574,7 +595,7 @@ internal object SMTParser {
     // consume exclamation token
     lexer.next()
 
-    val term = parseTerm(lexer to program)
+    val term = parseTerm(lexer to context)
     val attributes = plus<ClosingBracket, Attribute>(lexer, ::parseAttribute)
 
     // discard let closing bracket
@@ -584,14 +605,11 @@ internal object SMTParser {
   }
 
   @OptIn(ExperimentalContracts::class)
-  internal fun parseSortedVar(
-      lexer: PeekableIterator<Token>,
-      program: SMTProgram,
-  ): SortedVar<*> {
+  internal fun parseSortedVar(lexer: PeekableIterator<Token>, context: Context): SortedVar<*> {
     requireIsInstance<OpeningBracket>(lexer.next())
 
     val symbol = parseSymbol(lexer)
-    val sort = parseSort(lexer, program)
+    val sort = parseSort(lexer, context)
 
     requireIsInstance<ClosingBracket>(lexer.next())
 
@@ -601,11 +619,11 @@ internal object SMTParser {
   @OptIn(ExperimentalContracts::class)
   internal fun parseVarBinding(
       lexer: PeekableIterator<Token>,
-      program: SMTProgram,
+      context: Context,
   ): VarBinding<*> {
     requireIsInstance<OpeningBracket>(lexer.next())
     val symbol = parseSymbol(lexer)
-    val term = parseTerm(lexer to program)
+    val term = parseTerm(lexer to context)
     requireIsInstance<ClosingBracket>(lexer.next())
 
     return VarBinding(symbol, term)
@@ -613,7 +631,7 @@ internal object SMTParser {
 
   internal fun parseSpecConstantTerm(
       lexer: PeekableIterator<Token>,
-      program: SMTProgram,
+      context: Context,
   ): Expression<*> =
       when (val constant = parseSpecConstant(lexer)) {
         is BinaryConstant -> BitVecLiteral(constant.binary)
@@ -621,13 +639,13 @@ internal object SMTParser {
         is HexConstant -> BitVecLiteral(constant.hexadecimal)
         is NumeralConstant ->
             if (
-                Theories.INTS in program.logic!!.theories ||
-                    Theories.REALS_INTS in program.logic!!.theories
+                Theories.INTS in context.logic!!.theories ||
+                    Theories.REALS_INTS in context.logic!!.theories
             )
                 IntLiteral(constant.numeral)
-            else if (Theories.REALS in program.logic!!.theories)
+            else if (Theories.REALS in context.logic!!.theories)
                 RealLiteral(BigDecimal(constant.numeral))
-            else if (Theories.STRINGS in program.logic!!.theories) IntLiteral(constant.numeral)
+            else if (Theories.STRINGS in context.logic!!.theories) IntLiteral(constant.numeral)
             else throw RuntimeException("Unsupported numeral literal!")
 
         is StringConstant -> StringLiteral(constant.string)
@@ -676,6 +694,24 @@ internal inline fun <reified T : Token, P : SMTProgram, S> star(
 @OptIn(ExperimentalContracts::class)
 internal inline fun <reified T : Token, S> star(
     lexer: PeekableIterator<Token>,
+    context: Context,
+    parser: (PeekableIterator<Token>, Context) -> S,
+): List<S> {
+  val results = mutableListOf<S>()
+  while (lexer.peekIsNot { token -> token is T }) {
+    results.add(parser(lexer, context))
+  }
+
+  return results
+}
+
+/**
+ * Implements star operator, parsing objects using [parser] until a token of type [T] is reach, the
+ * final token will NOT be discarded.
+ */
+@OptIn(ExperimentalContracts::class)
+internal inline fun <reified T : Token, S> star(
+    lexer: PeekableIterator<Token>,
     parser: (PeekableIterator<Token>) -> S,
 ): List<S> {
   val results = mutableListOf<S>()
@@ -699,6 +735,20 @@ internal inline fun <reified T : Token, P : SMTProgram, S> plus(
   val results = mutableListOf<S>()
   do {
     results.add(parser(lexer, program))
+  } while (lexer.peekIsNot { token -> token is T })
+
+  return results
+}
+
+@OptIn(ExperimentalContracts::class)
+internal inline fun <reified T : Token, S> plus(
+    lexer: PeekableIterator<Token>,
+    context: Context,
+    parser: (PeekableIterator<Token>, Context) -> S,
+): List<S> {
+  val results = mutableListOf<S>()
+  do {
+    results.add(parser(lexer, context))
   } while (lexer.peekIsNot { token -> token is T })
 
   return results
