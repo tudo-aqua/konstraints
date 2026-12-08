@@ -35,6 +35,7 @@ import tools.aqua.konstraints.parser.lexer.UnsatToken
 import tools.aqua.konstraints.parser.lexer.UnsupportedToken
 import tools.aqua.konstraints.parser.util.PeekableIterator
 import tools.aqua.konstraints.parser.util.peekable
+import tools.aqua.konstraints.smt.Context
 import tools.aqua.konstraints.smt.FunctionDef
 import tools.aqua.konstraints.smt.Model
 import tools.aqua.konstraints.smt.ModelContext
@@ -130,7 +131,7 @@ object ResponseParser {
   }
 
   @OptIn(ExperimentalContracts::class)
-  fun parseModelResponse(reader: Reader, program: SMTProgram): SolverResponse {
+  fun parseModelResponse(reader: Reader, context: Context): SolverResponse {
     val lexer = SMTTokenizer(reader).peekable()
     parseGeneralResponseOrNull(lexer)?.let {
       return it
@@ -141,14 +142,14 @@ object ResponseParser {
     val model =
         GetModelResponse(
             Model(
-                ModelContext(program.context, emptyMap()),
-                star<ClosingBracket, SMTProgram, FunctionDef<*>>(
+                ModelContext(context, emptyMap()),
+                star<ClosingBracket, FunctionDef<*>>(
                     lexer,
-                    program,
-                ) { lexer, program ->
+                    context,
+                ) { lexer, context ->
                   requireIsInstance<OpeningBracket>(lexer.next())
                   requireIsInstance<DefineFunWord>(lexer.next())
-                  val def = SMTScriptParser.parseFuncDef(lexer, program)
+                  val def = SMTParser.parseFuncDef(lexer, context)
                   requireIsInstance<ClosingBracket>(lexer.next())
 
                   def

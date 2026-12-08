@@ -45,9 +45,12 @@ class Context {
   private val sortUndoStack = Stack<MutableSet<Symbol>>()
   private val sortParameters = mutableListOf<Symbol>()
   var locals: List<SortedVar<*>> = emptyList()
-  private var logic: Logic? = null
 
-  // true if we are currently in any binder (let/exists/forall/par/match)
+  // TODO can this be val instead?
+  var logic: Logic? = null
+      private set // logic must be set via setLogic function not field
+
+    // true if we are currently in any binder (let/exists/forall/par/match)
   private var activeBinderState = false
 
   /**
@@ -69,7 +72,8 @@ class Context {
    * Add [func] to the context.
    *
    * @return [func]
-   * @throws [IllegalArgumentException] if [func.symbol] is already a function in this context
+   * @throws [IllegalArgumentException] if [SMTFunction.symbol] is already a function in this
+   *   context
    * @throws [IllegalSymbolException] if this context is currently in a binder state (e.g. forall,
    *   exists etc.)
    */
